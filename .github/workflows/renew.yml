@@ -1,4 +1,4 @@
-name: Auto Renew Daily
+name: Auto Renew Bot-hosting
 
 on:
   schedule:
@@ -6,19 +6,63 @@ on:
   workflow_dispatch:
 
 jobs:
-  renew:
-    runs-on: ubuntu-latest
+  Renew-bot:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+
     steps:
-      - name: Checkout
-        uses: actions/checkout@v3
+      - uses: actions/checkout@v6
 
-      - name: Install deps
+      - name: ⚙ 设置 Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: 🛠️ 安装系统依赖和 Python 依赖
         run: |
-          pip install -r requirements.txt
-          sudo apt-get install -y xvfb
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-utils xdotool scrot fonts-noto-cjk jq wget
+          pip install seleniumbase requests
+          seleniumbase install chromedriver
 
-      - name: 🚀 Run auto-renew
+      - name: ⚙ 设置代理 (sing-box)
+        continue-on-error: true
         env:
-          SESSION_TOKEN: ${{ secrets.SESSION_TOKEN }}
-          GH_TOKEN: ${{ secrets.GH_TOKEN }}
-        run: xvfb-run --auto-servernum python3 app.py
+          NODE_LINK: ${{ secrets.NODE_LINK }}
+        run: |
+          bash <(wget -qO- https://main.ssss.nyc.mn/setup_proxy.sh)
+
+      - name: 🚀 运行续期脚本
+        env:
+          EMAIL: ${{ secrets.EMAIL }}
+          PASSWORD: ${{ secrets.PASSWORD }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+        run: |
+          xvfb-run --auto-servernum python3 app.py
+
+      - name: 🧽 清理进程和临时文件
+        if: always()
+        run: |
+          pkill -f sing-box || true
+          pkill -f chromedriver || true
+          pkill -f chrome || true
+          pkill -f Xvfb || true
+          rm -f sing-box sing-box-config.json sing-box.log
+
+      - name: 🧹 清理旧的工作流运行记录
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=$(gh run list --workflow="${{ github.workflow }}" --limit=100 --json databaseId --jq '.[].databaseId')
+          count=0
+          for run_id in $runs; do
+            count=$((count + 1))
+            if [ $count -gt 1 ]; then
+              echo "删除运行记录: $run_id"
+              gh run delete $run_id || true
+            fi
+          done
