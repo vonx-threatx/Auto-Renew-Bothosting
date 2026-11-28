@@ -19,8 +19,6 @@ jobs:
 
       - name: 🚀 Run auto-renew
         env:
-          EMAIL: ${{ secrets.EMAIL }}
-          PASSWORD: ${{ secrets.PASSWORD }}
-          # or if using cookie method:
-          SESSION_COOKIE: ${{ secrets.SESSION_COOKIE }}
+          SESSION_TOKEN: ${{ secrets.SESSION_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
         run: xvfb-run --auto-servernum python3 app.py
